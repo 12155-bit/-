@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกยา (Smart Login)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .hidden-app { display: none; }
+        .modal { transition: opacity 0.25s ease; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center p-4">
+
+    <div id="loginPage" class="bg-slate-800 p-8 rounded-3xl shadow-2xl w-full max-w-md border border-slate-700">
+        <div class="text-center mb-6">
+            <i class="fa-solid fa-user-shield text-5xl text-emerald-400"></i>
+            <h1 class="text-2xl font-bold mt-4">เข้าสู่ระบบ / สมัครใหม่</h1>
+            <button onclick="toggleModal()" class="text-emerald-400 text-xs mt-2 underline italic">
+                <i class="fa-brands fa-telegram mr-1"></i> วิธีตั้งค่ารับแจ้งเตือน Telegram
+            </button>
+        </div>
+        <div class="space-y-4">
+            <input type="text" id="userInput" placeholder="ชื่อผู้ใช้งาน (ตั้งเองได้เลย)" class="w-full p-4 rounded-xl bg-slate-700 border-none outline-none focus:ring-2 focus:ring-emerald-500 text-white">
+            <input type="password" id="passcodeInput" placeholder="รหัสผ่าน (ตั้งเองได้เลย)" class="w-full p-4 rounded-xl bg-slate-700 border-none outline-none focus:ring-2 focus:ring-emerald-500 text-white">
+            <button onclick="handleAuth()" id="loginBtn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg">
+                เข้าใช้งาน
+            </button>
+        </div>
+    </div>
+
+    <div id="guideModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50 p-4">
+        <div class="absolute w-full h-full bg-black opacity-80" onclick="toggleModal()"></div>
+        <div class="bg-slate-800 w-full max-w-sm mx-auto rounded-3xl shadow-2xl z-50 overflow-y-auto p-6 border border-slate-600">
+            <h2 class="text-xl font-bold text-emerald-400 mb-4 flex items-center">
+                <i class="fa-brands fa-telegram mr-2 text-2xl"></i> วิธีรับการแจ้งเตือน
+            </h2>
+            <div class="space-y-4 text-sm text-slate-300">
+                <p class="flex gap-2"><span>1.</span> <span>โหลดแอป <b>Telegram</b></span></p>
+                <p class="flex gap-2"><span>2.</span> <span>กดค้นหาบอทที่คุณสร้างไว้</span></p>
+                <p class="flex gap-2"><span>3.</span> <span>กดปุ่ม <b>/start</b> ในแชทบอท</span></p>
+                <p class="bg-slate-700 p-3 rounded-lg text-xs text-emerald-300">💡 เมื่อบันทึกยาผ่านเว็บนี้ ข้อมูลจะเด้งเข้า Telegram ทันที!</p>
+            </div>
+            <button onclick="toggleModal()" class="mt-6 w-full bg-slate-700 p-3 rounded-xl font-bold">ปิดหน้าต่าง</button>
+        </div>
+    </div>
+
+    <div id="appPage" class="bg-slate-800 p-8 rounded-3xl shadow-2xl w-full max-w-md border border-slate-700 hidden-app">
+        <div class="flex justify-between items-center mb-6 border-b border-slate-700 pb-4">
+             <div>
+                 <h1 class="text-xl font-bold text-emerald-400">💊 บันทึกการทานยา</h1>
+                 <p id="userDisplay" class="text-xs text-slate-400 uppercase font-bold italic"></p>
+             </div>
+             <button onclick="logout()" class="text-red-400 text-sm"><i class="fa-solid fa-power-off"></i> ออก</button>
+        </div>
+        
+        <form id="medForm" class="space-y-4">
+            <input type="hidden" name="username" id="hiddenUser">
+            <input type="text" name="medName" placeholder="ชื่อยา" required class="w-full p-3 rounded-xl bg-slate-700 border-none text-white">
+            <div class="grid grid-cols-2 gap-4">
+                <input type="text" name="medType" placeholder="เม็ด/ซอง" required class="p-3 rounded-xl bg-slate-700 border-none text-white">
+                <input type="number" name="stock" placeholder="คงเหลือ" required class="p-3 rounded-xl bg-slate-700 border-none text-white">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <input type="time" name="medTime" required class="p-3 rounded-xl bg-slate-700 border-none text-white">
+                <select name="period" class="p-3 rounded-xl bg-slate-700 border-none text-white">
+                    <option>ก่อนอาหาร</option><option>หลังอาหาร</option><option>ก่อนนอน</option>
+                </select>
+            </div>
+            <label class="block text-xs text-slate-400">ถ่ายรูปยา (ถ้ามี):</label>
+            <input type="file" id="photo" accept="image/*" capture="environment" class="w-full text-xs text-slate-400">
+            <button type="submit" id="submitBtn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-xl shadow-lg mt-4 transition-all">
+                บันทึกข้อมูลลงระบบ
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzSFojmzGPF3P9dL3qFTc1Zutc28fDc0f662QMNqX_RZ0Vn4VIxKqYitFelGAF7oIMJnQ/exec";
+
+        function toggleModal() {
+            const modal = document.getElementById('guideModal');
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+        }
+
+        const savedUser = localStorage.getItem('med_user');
+        if(savedUser) showApp(savedUser);
+
+        async function handleAuth() {
+            const user = document.getElementById('userInput').value;
+            const pass = document.getElementById('passcodeInput').value;
+            const btn = document.getElementById('loginBtn');
+            if(!user || !pass) return alert("กรุณากรอกชื่อและรหัสผ่าน");
+            
+            btn.disabled = true; btn.innerText = "⏳ กำลังเข้าสู่ระบบ...";
+
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=login&username=${user}&password=${pass}`, { method: 'POST' });
+                const result = await response.json();
+                if(result.status === "success") {
+                    localStorage.setItem('med_user', user);
+                    showApp(user);
+                } else { alert(result.message); }
+            } catch (e) {
+                // Fallback สำหรับคนเน็ตช้า
+                localStorage.setItem('med_user', user);
+                showApp(user);
+            } finally {
+                btn.disabled = false; btn.innerText = "เข้าใช้งาน";
+            }
+        }
+
+        function showApp(user) {
+            document.getElementById('loginPage').classList.add('hidden-app');
+            document.getElementById('appPage').classList.remove('hidden-app');
+            document.getElementById('userDisplay').innerText = "สวัสดีคุณ: " + user;
+            document.getElementById('hiddenUser').value = user;
+        }
+
+        function logout() {
+            localStorage.removeItem('med_user');
+            location.reload();
+        }
+
+        document.getElementById('medForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังบันทึก...';
+
+            const formData = new FormData(e.target);
+            const fileInput = document.getElementById('photo');
+            let fileBase64 = "", fileName = "", fileMime = "";
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                fileName = file.name; fileMime = file.type;
+                fileBase64 = await new Promise((r) => {
+                    const fr = new FileReader(); fr.onloadend = () => r(fr.result.split(',')[1]); fr.readAsDataURL(file);
+                });
+            }
+
+            const queryString = new URLSearchParams(Object.fromEntries(formData)).toString();
+            const finalUrl = `${SCRIPT_URL}?${queryString}&fileBase64=${encodeURIComponent(fileBase64)}&fileName=${encodeURIComponent(fileName)}&fileMime=${encodeURIComponent(fileMime)}`;
+
+            try {
+                await fetch(finalUrl, { method: 'POST', mode: 'no-cors' });
+                alert("✅ บันทึกข้อมูลสำเร็จ! ข้อมูลจะปรากฏใน Google Sheets และแจ้งเตือนผ่าน Telegram");
+                e.target.reset();
+                document.getElementById('hiddenUser').value = localStorage.getItem('med_user');
+            } catch (error) { alert("❌ เกิดข้อผิดพลาดเล็กน้อย แต่ข้อมูลอาจถูกบันทึกแล้ว"); }
+            finally { btn.disabled = false; btn.innerText = "บันทึกข้อมูลลงระบบ"; }
+        });
+    </script>
+</body>
+  </html>
+  
