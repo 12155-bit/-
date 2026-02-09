@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PillTrack - ระบบจัดการยา</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap');
+        body { font-family: 'Kanit', sans-serif; }
+        .page { display: none; }
+        .active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .nav-active { color: #10b981; border-top: 3px solid #10b981; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white pb-24">
+
+    <header class="p-5 bg-slate-800/50 backdrop-blur-md border-b border-slate-700 sticky top-0 z-40 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-emerald-400"><i class="fa-solid fa-pills mr-2"></i>PillTrack</h1>
+            <p id="userStatus" class="text-[10px] text-slate-400 italic">กำลังเชื่อมต่อ...</p>
+        </div>
+        <button onclick="logout()" class="text-xs bg-slate-700 px-3 py-1 rounded-full text-red-400">ออก</button>
+    </header>
+
+    <div id="historyPage" class="page p-4 active">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-semibold">ประวัติการกินยา</h2>
+            <button onclick="loadData()" class="text-emerald-400 text-sm"><i class="fa-solid fa-rotate"></i> รีเฟรช</button>
+        </div>
+        <div id="medList" class="space-y-4">
+            <div class="text-center py-20 text-slate-500">กำลังโหลดข้อมูลจากชีต...</div>
+        </div>
+    </div>
+
+    <div id="formPage" class="page p-4">
+        <h2 class="text-lg font-semibold mb-4 text-emerald-400">บันทึกข้อมูลใหม่</h2>
+        <form id="medForm" class="space-y-4 bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-xl">
+            <div>
+                <label class="text-xs text-slate-400 ml-1">ชื่อยา</label>
+                <input type="text" name="medName" placeholder="เช่น ยาพารา" required class="w-full p-3 rounded-xl bg-slate-700 border-none mt-1">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-xs text-slate-400 ml-1">หน่วย (เม็ด/ซอง)</label>
+                    <input type="text" name="medType" placeholder="เม็ด" required class="w-full p-3 rounded-xl bg-slate-700 border-none mt-1">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 ml-1">จำนวนคงเหลือ</label>
+                    <input type="number" name="stock" placeholder="10" required class="w-full p-3 rounded-xl bg-slate-700 border-none mt-1">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-xs text-slate-400 ml-1">เวลาที่กิน</label>
+                    <input type="time" name="medTime" required class="w-full p-3 rounded-xl bg-slate-700 border-none mt-1 text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 ml-1">ช่วงเวลา</label>
+                    <select name="period" class="w-full p-3 rounded-xl bg-slate-700 border-none mt-1">
+                        <option>ก่อนอาหาร</option>
+                        <option>หลังอาหาร</option>
+                        <option>ก่อนนอน</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" id="submitBtn" class="w-full bg-emerald-500 hover:bg-emerald-600 py-4 rounded-2xl font-bold shadow-lg shadow-emerald-900/20 transition-all mt-4">
+                <i class="fa-solid fa-check-circle mr-2"></i>บันทึกข้อมูล
+            </button>
+        </form>
+    </div>
+
+    <nav class="fixed bottom-0 left-0 w-full bg-slate-800/90 backdrop-blur-lg border-t border-slate-700 flex justify-around items-center z-50">
+        <button onclick="showPage('historyPage')" id="nav-history" class="w-full py-4 text-center nav-active">
+            <i class="fa-solid fa-list-ul block text-xl mb-1"></i>
+            <span class="text-[10px]">ดูประวัติยา</span>
+        </button>
+        <button onclick="showPage('formPage')" id="nav-form" class="w-full py-4 text-center text-slate-500">
+            <i class="fa-solid fa-plus-circle block text-xl mb-1"></i>
+            <span class="text-[10px]">บันทึกยา</span>
+        </button>
+    </nav>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzPRCBHrMLV4peRWqKDxPziotGKGJFO7i4TdU-Coo_Dt7VymRa--EREjbkBtIQOuu9_pQ/exec";
+        
+        // ตรวจสอบชื่อผู้ใช้
+        const currentUser = localStorage.getItem('med_user') || 'User';
+        document.getElementById('userStatus').innerText = "เข้าใช้งานโดย: " + currentUser;
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active', 'text-emerald-400'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.add('text-slate-500'));
+            
+            const activeBtn = document.getElementById('nav-' + pageId.replace('Page',''));
+            activeBtn.classList.add('nav-active', 'text-emerald-400');
+            activeBtn.classList.remove('text-slate-500');
+
+            if(pageId === 'historyPage') loadData();
+        }
+
+        async function loadData() {
+            const listDiv = document.getElementById('medList');
+            listDiv.innerHTML = '<div class="text-center py-20 text-slate-500 animate-pulse">กำลังโหลดข้อมูลล่าสุด...</div>';
+            
+            try {
+                const res = await fetch(SCRIPT_URL);
+                const data = await res.json();
+                
+                if (data.length === 0) {
+                    listDiv.innerHTML = '<div class="text-center py-20 text-slate-500">ยังไม่มีข้อมูลการบันทึก</div>';
+                    return;
+                }
+
+                listDiv.innerHTML = data.map(item => `
+                    <div class="bg-slate-800 p-5 rounded-2xl border border-slate-700 shadow-sm relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                        <div class="flex justify-between items-start mb-2">
+                            <h3 class="font-bold text-emerald-300 text-lg">${item.ชื่อยา || 'ไม่ระบุชื่อ'}</h3>
+                            <span class="text-[10px] bg-slate-700 px-2 py-1 rounded text-slate-400">${new Date(item.วันที่).toLocaleDateString('th-TH')}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm text-slate-300">
+                            <p><i class="fa-solid fa-box-archive mr-1 text-slate-500"></i> เหลือ: ${item.คงเหลือ} ${item.รูปแบบ}</p>
+                            <p><i class="fa-solid fa-clock mr-1 text-slate-500"></i> เวลา: ${item.เวลา}</p>
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-3 italic border-top border-slate-700 pt-2 text-right">${item.ช่วงเวลา || ''}</p>
+                    </div>
+                `).join('');
+            } catch (e) {
+                listDiv.innerHTML = '<div class="text-center py-20 text-red-400 text-sm italic">ขออภัย! โหลดข้อมูลไม่สำเร็จ <br>กรุณาตรวจสอบการตั้งค่า Deploy ของคุณ</div>';
+            }
+        }
+
+        // โหลดข้อมูลเมื่อเปิดหน้าครั้งแรก
+        loadData();
+
+        // บันทึกข้อมูล
+        document.getElementById('medForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังบันทึก...';
+            
+            const fd = new FormData(e.target);
+            const query = new URLSearchParams(Object.fromEntries(fd)).toString();
+            
+            try {
+                // ส่งชื่อ User ไปด้วย
+                await fetch(`${SCRIPT_URL}?${query}&username=${currentUser}`, {method: 'POST', mode:'no-cors'});
+                alert("✅ บันทึกข้อมูลลงชีตเรียบร้อย!");
+                e.target.reset();
+                showPage('historyPage'); // บันทึกเสร็จแล้วเด้งกลับไปหน้าประวัติ
+            } catch(err) {
+                alert("❌ เกิดข้อผิดพลาดในการบันทึก");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-check-circle mr-2"></i>บันทึกข้อมูล';
+            }
+        });
+
+        function logout() {
+            if(confirm("ต้องการออกจากระบบใช่ไหม?")) {
+                localStorage.removeItem('med_user');
+                location.reload();
+            }
+        }
+    </script>
+</body>
+  </html>
+
